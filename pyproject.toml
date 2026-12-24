@@ -1,0 +1,53 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "cikilop"
+version = "2.0.0"
+description = "Easy mongo migration for all <3"
+readme = "README.md"
+license = "GPL-3.0-only"
+license-files = ["LICENSE"]
+authors = [{ name = "Anıl Selim Sürmeli" }]
+keywords = ["mongodb", "migration", "pymongo"]
+classifiers = [
+    "Environment :: Console",
+    "Programming Language :: Python :: 3",
+    "Topic :: Database",
+]
+requires-python = ">=3.11"
+dependencies = [
+    "click>=8.1.4,<9",
+    "pymongo>=4.18,<5",
+]
+
+[project.urls]
+Repository = "https://github.com/skynyrd/cikilop"
+
+[project.scripts]
+cikilop = "cikilop.cli:main"
+
+[dependency-groups]
+dev = [
+    "mypy>=2.5,<3",
+    "pytest>=9.2,<10",
+    "pytest-xdist>=3.8,<4",
+    "ruff>=0.17.8,<0.18",
+]
+
+[tool.pytest]
+testpaths = ["tests"]
+addopts = ["--import-mode=importlib"]
+strict = true
+filterwarnings = ["error"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["B", "C4", "E", "F", "I", "PTH", "RUF", "SIM", "UP", "W"]
+
+[tool.mypy]
+files = ["src"]
+strict = true
