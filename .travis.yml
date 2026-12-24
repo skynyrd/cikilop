@@ -1,6 +1,0 @@
-sudo: required
-language: generic
-services:
-  - docker
-
-script: bash ./build-scripts/start_build.sh

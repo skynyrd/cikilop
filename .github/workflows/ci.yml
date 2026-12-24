@@ -1,0 +1,87 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - run: pip install -e . --group dev
+      - run: ruff check
+      - run: ruff format --check
+      - run: mypy
+
+  tests:
+    name: Python ${{ matrix.python }}, MongoDB ${{ matrix.mongodb }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12", "3.13", "3.14", "3.15"]
+        mongodb: ["9.0"]
+        include:
+          - { python: "3.14", mongodb: "4.4" }
+          - { python: "3.14", mongodb: "5.0" }
+          - { python: "3.14", mongodb: "6.0" }
+          - { python: "3.14", mongodb: "7.0" }
+          - { python: "3.14", mongodb: "8.0" }
+    services:
+      mongo:
+        image: mongo:${{ matrix.mongodb }}
+        ports: ["27017:27017"]
+        # MongoDB 4.4 has no mongosh.
+        options: >-
+          --health-cmd "$(command -v mongosh || command -v mongo) --quiet --eval 'db.adminCommand({ping: 1})'"
+          --health-interval 2s
+          --health-timeout 10s
+          --health-retries 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+      # --group needs pip 25.1, Python 3.11 and 3.12 bring an older one.
+      - run: pip install --upgrade pip
+      - run: pip install -e . --group dev
+      - run: pytest -n auto
+        env:
+          CIKILOP_TEST_MONGO_URI: mongodb://127.0.0.1:27017
+
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      mongo:
+        image: mongo:9.0
+        ports: ["27017:27017"]
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.adminCommand({ping: 1})'"
+          --health-interval 2s
+          --health-timeout 10s
+          --health-retries 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - run: docker build -t cikilop:ci .
+      - run: pip install -e . --group dev
+      - run: pytest -n auto tests/e2e
+        env:
+          CIKILOP_TEST_IMAGE: cikilop:ci
+          CIKILOP_TEST_MONGO_URI: mongodb://127.0.0.1:27017

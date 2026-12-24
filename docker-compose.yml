@@ -1,16 +1,30 @@
-version: '3'
+# For development only. Run the tests against a real MongoDB:
+#   docker compose run --rm tests
+#   MONGO_VERSION=4.4 docker compose run --rm tests
 services:
-  cikilop:
-    build:
-      context: ./
-      dockerfile: Dockerfile-build
-    labels:
-      - "cikilop-build"
-    links:
-      - mongointegration
-    depends_on:
-      - mongointegration
-  mongointegration:
-    image: mongo
+  mongo:
+    image: mongo:${MONGO_VERSION:-9.0}
     ports:
-      - "27117:27117"
+      - "127.0.0.1:27117:27017"
+    # Throwaway data: a volume would keep files that another MONGO_VERSION cannot read.
+    tmpfs:
+      - /data/db
+      - /data/configdb
+    healthcheck:
+      # MongoDB 4.4 has no mongosh.
+      test: ["CMD-SHELL", "$$(command -v mongosh || command -v mongo) --quiet --eval 'db.adminCommand({ping: 1})'"]
+      interval: 2s
+      timeout: 10s
+      retries: 30
+
+  tests:
+    build:
+      context: .
+      target: test
+    # Without this, `docker compose run` would keep using the first image it built.
+    pull_policy: build
+    environment:
+      CIKILOP_TEST_MONGO_URI: mongodb://mongo:27017
+    depends_on:
+      mongo:
+        condition: service_healthy
